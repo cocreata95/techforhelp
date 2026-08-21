@@ -82,5 +82,13 @@
     "ollamaModel": "llama3",
     "currency": "$"
   },
-  "accounts": []
+  "accounts": [
+    {
+      "id": "rfn207fn3",
+      "name": "Test",
+      "institution": "newbank",
+      "type": "checking",
+      "currentBalance": 12222
+    }
+  ]
 }
