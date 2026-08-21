@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   TrendingUp, 
   TrendingDown, 
@@ -21,9 +21,16 @@ import {
   AlertTriangle,
   RotateCcw,
   CreditCard,
-  ShieldCheck
+  ShieldCheck,
+  Cpu,
+  Sparkles,
+  RefreshCw,
+  Square,
+  Download,
+  Check
 } from 'lucide-react';
 import { Transaction, FinancialGoal, Settings, Account } from '@/lib/db';
+import { MarkdownRenderer } from '@/lib/MarkdownRenderer';
 
 export default function Dashboard() {
   // Database States
@@ -72,11 +79,26 @@ export default function Dashboard() {
   // AI Advisor States
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
-  const [chatHistory, setChatHistory] = useState<Array<{ role: 'user' | 'ai'; content: string; provider?: string }>>([
+  const [modelStatus, setModelStatus] = useState<{
+    connected: boolean;
+    provider: 'ollama' | 'openai-compatible' | 'none';
+    activeModel: string;
+    availableModels: string[];
+  }>({
+    connected: false,
+    provider: 'none',
+    activeModel: 'llama3',
+    availableModels: [],
+  });
+  const [selectedModel, setSelectedModel] = useState<string>('llama3');
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const [chatHistory, setChatHistory] = useState<Array<{ role: 'user' | 'ai'; content: string; provider?: string; model?: string; streaming?: boolean }>>([
     {
       role: 'ai',
-      content: "Hello! I am your Local Financial Advisor. I analyze your spending categories, monthly runways, and bankruptcy risks locally. If you run Ollama, I will connect to your local model. Ask me anything, or click one of these shortcuts:\n\n* 'Analyze my bankruptcy risk'\n* 'How do I achieve my financial goals?'\n* 'Where am I spending the most?'",
-      provider: 'offline'
+      content: "### 👋 Hello! I am your Private Local Financial Advisor.\nI analyze your spending habits, monthly runway, recurring subscriptions, and bankruptcy risks **100% on your machine**.\n\nAsk me anything about your finances or choose a quick analysis below:\n\n* **'Analyze my emergency runway & bankruptcy risk'**\n* **'Check my goals feasibility'**\n* **'Audit my subscriptions and recurring expenses'**\n* **'Give me a 30-day budget optimization plan'**",
+      provider: 'local-analytics-engine',
+      model: 'heuristics'
     }
   ]);
   
@@ -114,6 +136,26 @@ export default function Dashboard() {
   // ----------------------------------------------------
   // DATA FETCHING & SYNCHRONIZATION
   // ----------------------------------------------------
+  const fetchModelStatus = async () => {
+    try {
+      const res = await fetch('/api/advisor/models');
+      const data = await res.json();
+      if (data.success) {
+        setModelStatus({
+          connected: data.connected,
+          provider: data.provider,
+          activeModel: data.activeModel,
+          availableModels: data.availableModels || [],
+        });
+        if (data.activeModel) {
+          setSelectedModel(data.activeModel);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to probe local LLM daemon:', e);
+    }
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -122,6 +164,9 @@ export default function Dashboard() {
       const settingsData = await settingsRes.json();
       if (settingsData.success) {
         setSettings(settingsData.settings);
+        if (settingsData.settings.ollamaModel) {
+          setSelectedModel(settingsData.settings.ollamaModel);
+        }
       }
       
       // Fetch transactions
@@ -144,6 +189,9 @@ export default function Dashboard() {
       if (accountsData.success) {
         setAccounts(accountsData.accounts);
       }
+
+      // Probe local model status
+      await fetchModelStatus();
     } catch (err) {
       console.error('Failed to sync local data:', err);
     } finally {
@@ -554,46 +602,188 @@ export default function Dashboard() {
     }
   };
 
-  // Submit AI Prompt
+  // Stop active token generation
+  const handleStopGeneration = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setChatLoading(false);
+    setChatHistory(prev => {
+      const updated = [...prev];
+      if (updated.length > 0 && updated[updated.length - 1].role === 'ai') {
+        updated[updated.length - 1].streaming = false;
+      }
+      return updated;
+    });
+  };
+
+  // Export advisory report to local Markdown file
+  const handleExportChat = () => {
+    let report = `# Afloat Local Financial Advisory Report\n*Generated locally on ${new Date().toLocaleString()}*\n\n---\n\n`;
+    chatHistory.forEach(item => {
+      if (item.role === 'user') {
+        report += `### 👤 User Query:\n${item.content}\n\n`;
+      } else {
+        report += `### 🤖 Afloat Advisor (${item.provider || 'local'} - ${item.model || 'analytics'}):\n${item.content}\n\n---\n\n`;
+      }
+    });
+
+    const blob = new Blob([report], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `afloat_advisory_report_${new Date().toISOString().split('T')[0]}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // Clear chat history
+  const handleClearChat = () => {
+    if (confirm('Clear local chat history?')) {
+      setChatHistory([
+        {
+          role: 'ai',
+          content: "### 👋 Conversation Cleared\nHow else can I assist with your personal runway, goals, or budgeting calculations today?",
+          provider: 'local-analytics-engine',
+          model: 'heuristics'
+        }
+      ]);
+    }
+  };
+
+  // Submit AI Prompt with Real-Time Token Streaming
   const handleChatSubmit = async (e?: React.FormEvent, customPrompt?: string) => {
     if (e) e.preventDefault();
     const promptToSend = customPrompt || chatInput;
-    if (!promptToSend.trim()) return;
+    if (!promptToSend.trim() || chatLoading) return;
     
-    // Add user bubble
+    // Add user message
     const userBubble = { role: 'user' as const, content: promptToSend };
-    setChatHistory(prev => [...prev, userBubble]);
+    
+    // Add initial placeholder AI bubble for streaming
+    const initialAiBubble = {
+      role: 'ai' as const,
+      content: '',
+      provider: modelStatus.connected ? modelStatus.provider : 'heuristics',
+      model: selectedModel,
+      streaming: true,
+    };
+
+    setChatHistory(prev => [...prev, userBubble, initialAiBubble]);
     setChatInput('');
     setChatLoading(true);
-    
+
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+
     try {
       const res = await fetch('/api/advisor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: promptToSend }),
+        body: JSON.stringify({
+          message: promptToSend,
+          model: selectedModel,
+          stream: true,
+        }),
+        signal: abortController.signal,
       });
-      const data = await res.json();
-      if (data.success) {
-        setChatHistory(prev => [...prev, { 
-          role: 'ai', 
-          content: data.response, 
-          provider: data.provider 
-        }]);
-      } else {
-        setChatHistory(prev => [...prev, { 
-          role: 'ai', 
-          content: 'Sorry, I encountered an error processing your data locally.', 
-          provider: 'error' 
-        }]);
+
+      if (!res.ok || !res.body) {
+        throw new Error('Failed to start stream');
       }
-    } catch (err) {
-      setChatHistory(prev => [...prev, { 
-        role: 'ai', 
-        content: 'Failed to connect to local host API routing.', 
-        provider: 'error' 
-      }]);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let accumulatedContent = '';
+      let detectedProvider = modelStatus.connected ? modelStatus.provider : 'heuristics';
+      let detectedModel = selectedModel;
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith('data: ')) continue;
+          const jsonStr = trimmed.replace(/^data: /, '').trim();
+
+          try {
+            const data = JSON.parse(jsonStr);
+
+            if (data.type === 'start') {
+              detectedProvider = data.provider || detectedProvider;
+              detectedModel = data.model || detectedModel;
+            } else if (data.type === 'token' && data.content) {
+              accumulatedContent += data.content;
+              setChatHistory(prev => {
+                const updated = [...prev];
+                const lastIdx = updated.length - 1;
+                if (lastIdx >= 0 && updated[lastIdx].role === 'ai') {
+                  updated[lastIdx] = {
+                    ...updated[lastIdx],
+                    content: accumulatedContent,
+                    provider: detectedProvider,
+                    model: detectedModel,
+                    streaming: true,
+                  };
+                }
+                return updated;
+              });
+            } else if (data.type === 'done') {
+              detectedProvider = data.provider || detectedProvider;
+              detectedModel = data.model || detectedModel;
+            }
+          } catch {
+            // Chunk parse boundary
+          }
+        }
+      }
+
+      // Mark streaming complete
+      setChatHistory(prev => {
+        const updated = [...prev];
+        const lastIdx = updated.length - 1;
+        if (lastIdx >= 0 && updated[lastIdx].role === 'ai') {
+          updated[lastIdx] = {
+            ...updated[lastIdx],
+            content: accumulatedContent || 'No output generated.',
+            provider: detectedProvider,
+            model: detectedModel,
+            streaming: false,
+          };
+        }
+        return updated;
+      });
+
+    } catch (err: any) {
+      if (err.name === 'AbortError') {
+        // User clicked stop
+      } else {
+        setChatHistory(prev => {
+          const updated = [...prev];
+          const lastIdx = updated.length - 1;
+          if (lastIdx >= 0 && updated[lastIdx].role === 'ai') {
+            updated[lastIdx] = {
+              ...updated[lastIdx],
+              content: 'Encountered a local connection error. Please verify your local Ollama daemon or continue in offline rules mode.',
+              provider: 'error',
+              streaming: false,
+            };
+          }
+          return updated;
+        });
+      }
     } finally {
       setChatLoading(false);
+      abortControllerRef.current = null;
     }
   };
 
@@ -1402,69 +1592,147 @@ export default function Dashboard() {
             <div className="card-title-row">
               <h3 className="card-title">
                 <Bot size={18} style={{ color: 'var(--accent)' }} />
-                Local AI advisor console
+                Local AI Advisor Console
               </h3>
-            </div>
-            
-            <div className="ai-console">
-              <div className="ai-chat-history">
-                {chatHistory.map((bubble, idx) => (
-                  <div key={idx} className={`chat-bubble ${bubble.role}`}>
-                    {bubble.role === 'ai' && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.65rem', color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase', fontWeight: 700 }}>
-                        <span>Afloat Advisor</span>
-                        <span>Source: {bubble.provider}</span>
-                      </div>
-                    )}
-                    <div style={{ whiteSpace: 'pre-line' }}>{bubble.content}</div>
-                  </div>
-                ))}
-                
-                {chatLoading && (
-                  <div className="chat-bubble ai" style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                    <Bot size={14} className="animate-spin" />
-                    <span>Analyzing budget ledger lines...</span>
-                  </div>
-                )}
-              </div>
-              
-              <div className="chat-input-row">
-                <input 
-                  type="text" 
-                  placeholder="Ask advisor (e.g. analyze my budget)..." 
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleChatSubmit()}
-                  disabled={chatLoading}
-                />
-                <button className="btn btn-primary" style={{ padding: '0.5rem' }} onClick={() => handleChatSubmit()} disabled={chatLoading}>
-                  <Send size={14} />
+              <div style={{ display: 'flex', gap: '0.25rem' }}>
+                <button className="chat-action-btn" onClick={handleExportChat} title="Export Markdown Report">
+                  <Download size={13} /> Export
+                </button>
+                <button className="chat-action-btn" onClick={handleClearChat} title="Clear Chat History">
+                  <Trash2 size={13} /> Clear
                 </button>
               </div>
             </div>
             
-            {/* Quick shortcuts for user */}
-            <div style={{ marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div className="ai-console">
+              {/* Local Connection Status Header */}
+              <div className="ai-header-status">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  {modelStatus.connected ? (
+                    <span className={`status-badge ${modelStatus.provider}`}>
+                      <span className="pulse-dot" />
+                      {modelStatus.provider === 'ollama' ? 'Ollama Online' : 'LM Studio Online'}
+                    </span>
+                  ) : (
+                    <span className="status-badge heuristics">
+                      <span className="pulse-dot" />
+                      Offline Analytics Engine
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  {modelStatus.availableModels.length > 0 ? (
+                    <select 
+                      className="model-selector-mini"
+                      value={selectedModel}
+                      onChange={(e) => setSelectedModel(e.target.value)}
+                    >
+                      {modelStatus.availableModels.map((m, idx) => (
+                        <option key={idx} value={m}>{m}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                      Model: <strong>{selectedModel}</strong>
+                    </span>
+                  )}
+
+                  <button 
+                    className="chat-action-btn" 
+                    onClick={fetchModelStatus} 
+                    title="Refresh local model connection"
+                    style={{ padding: '0.2rem' }}
+                  >
+                    <RefreshCw size={12} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Chat Message History */}
+              <div className="ai-chat-history">
+                {chatHistory.map((bubble, idx) => (
+                  <div key={idx} className={`chat-bubble ${bubble.role}`}>
+                    {bubble.role === 'ai' && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.65rem', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', fontWeight: 700 }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--accent)' }}>
+                          <Sparkles size={11} /> Afloat Advisor
+                        </span>
+                        <span>
+                          {bubble.provider ? `${bubble.provider} (${bubble.model || 'v1'})` : '100% Local'}
+                        </span>
+                      </div>
+                    )}
+                    
+                    {bubble.role === 'user' ? (
+                      <div style={{ whiteSpace: 'pre-line' }}>{bubble.content}</div>
+                    ) : (
+                      <div>
+                        <MarkdownRenderer content={bubble.content} />
+                        {bubble.streaming && <span className="cursor-blink" />}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              
+              {/* Chat Input & Streaming Controls */}
+              <div className="chat-input-row">
+                <input 
+                  type="text" 
+                  placeholder={chatLoading ? "Advisor is generating analysis..." : "Ask your private financial advisor..."}
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && !chatLoading && handleChatSubmit()}
+                  disabled={chatLoading}
+                />
+                
+                {chatLoading ? (
+                  <button 
+                    className="btn btn-danger" 
+                    style={{ padding: '0.5rem 0.75rem', fontSize: '0.75rem', display: 'flex', gap: '0.25rem' }} 
+                    onClick={handleStopGeneration}
+                    title="Stop Generating"
+                  >
+                    <Square size={13} /> Stop
+                  </button>
+                ) : (
+                  <button className="btn btn-primary" style={{ padding: '0.5rem' }} onClick={() => handleChatSubmit()} disabled={chatLoading}>
+                    <Send size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+            
+            {/* Quick Strategic Prompts */}
+            <div style={{ marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
               <button 
                 className="btn btn-secondary" 
-                style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }}
-                onClick={(e) => handleChatSubmit(undefined, 'Analyze my runway and risk of bankruptcy')}
+                style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }}
+                onClick={() => handleChatSubmit(undefined, 'Analyze my liquid runway, monthly burn, and bankruptcy risk')}
               >
-                Bankruptcy Risk
+                🚨 Bankruptcy Risk
               </button>
               <button 
                 className="btn btn-secondary" 
-                style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }}
-                onClick={(e) => handleChatSubmit(undefined, 'Am I saving enough for my active goals?')}
+                style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }}
+                onClick={() => handleChatSubmit(undefined, 'Am I saving enough for my active financial goals?')}
               >
-                Goals Progress
+                🎯 Goals Feasibility
               </button>
               <button 
                 className="btn btn-secondary" 
-                style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }}
-                onClick={(e) => handleChatSubmit(undefined, 'Show categories where I spend the most')}
+                style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }}
+                onClick={() => handleChatSubmit(undefined, 'Audit my subscriptions, recurring bills, and regular expenses')}
               >
-                Top Categories
+                🔄 Subscriptions Audit
+              </button>
+              <button 
+                className="btn btn-secondary" 
+                style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }}
+                onClick={() => handleChatSubmit(undefined, 'Give me an actionable 30-day budget optimization plan')}
+              >
+                💡 30-Day Budget Plan
               </button>
             </div>
             
