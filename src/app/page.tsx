@@ -1074,10 +1074,10 @@ export default function Dashboard() {
 
   if (loading && transactions.length === 0) {
     return (
-      <div style={{ display: 'flex', height: '100vh', width: '100%', alignItems: 'center', justifyContent: 'center', background: '#090a0f', color: '#8b5cf6' }}>
+      <div style={{ display: 'flex', height: '100vh', width: '100%', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-primary)', color: 'var(--accent)' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
           <Activity size={48} className="logo-icon animate-spin" />
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 600, color: '#f3f4f6' }}>Initializing Local Host Database...</h2>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)' }}>Initializing Local Host Database...</h2>
         </div>
       </div>
     );
@@ -1398,7 +1398,7 @@ export default function Dashboard() {
       ) : null}
 
       {/* ----------------- QUICK-START CHECKLIST ----------------- */}
-      <div className="card" style={{ marginBottom: '1.25rem', padding: '1.25rem 1.5rem', background: 'rgba(139, 92, 246, 0.04)', border: '1px solid rgba(139, 92, 246, 0.15)', borderRadius: '20px' }}>
+      <div className="card" style={{ marginBottom: '1.25rem', padding: '1.25rem 1.5rem', background: 'rgba(255, 255, 255, 0.01)', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
         <div 
           style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
           onClick={() => setChecklistOpen(!checklistOpen)}
@@ -2030,7 +2030,7 @@ export default function Dashboard() {
                     </thead>
                     <tbody>
                       {visibleTransactions.map(tx => (
-                        <tr key={tx.id} style={{ background: selectedTxIds.includes(tx.id) ? 'rgba(139, 92, 246, 0.05)' : '' }}>
+                        <tr key={tx.id} style={{ background: selectedTxIds.includes(tx.id) ? 'rgba(255, 255, 255, 0.03)' : '' }}>
                           <td style={{ width: '40px', paddingRight: '0' }}>
                             <input 
                               type="checkbox" 
@@ -2184,7 +2184,7 @@ export default function Dashboard() {
                 
                 {/* Auto-detected banners */}
                 {getAutoDetectedCommitments().length > 0 && (
-                  <div style={{ padding: '1rem', background: 'rgba(139, 92, 246, 0.05)', border: '1px solid rgba(139, 92, 246, 0.15)', borderRadius: '14px' }}>
+                  <div style={{ padding: '1rem', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
                     <h4 style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--accent)', margin: '0 0 0.5rem 0' }}>
                       💡 Auto-Detected Commitments
                     </h4>
@@ -2393,7 +2393,7 @@ export default function Dashboard() {
             {activeTxTab === 'sync' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', animation: 'modalSlide 0.25s' }}>
                 <div 
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', background: 'rgba(139, 92, 246, 0.03)', border: '1px solid rgba(139, 92, 246, 0.12)', padding: '0.75rem 1rem', borderRadius: '12px' }}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-color)', padding: '0.75rem 1rem', borderRadius: '12px' }}
                   onClick={() => setSyncInstructionsOpen(!syncInstructionsOpen)}
                 >
                   <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent)' }}>
@@ -2404,7 +2404,7 @@ export default function Dashboard() {
 
                 {syncInstructionsOpen && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', animation: 'modalSlide 0.2s' }}>
-                    <div style={{ padding: '1rem', background: 'rgba(139, 92, 246, 0.05)', border: '1px solid rgba(139, 92, 246, 0.15)', borderRadius: '14px', lineHeight: '1.4' }}>
+                    <div style={{ padding: '1rem', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '12px', lineHeight: '1.4' }}>
                       <h4 style={{ color: 'var(--accent)', fontSize: '0.9rem', fontWeight: '700', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         🛡️ Secure, Private & 100% Local Scraper Agent
                       </h4>
@@ -2878,7 +2878,7 @@ export default function Dashboard() {
 
             {accountModalTab === 'csv' && (
               <form onSubmit={handleBulkAccountImport} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <div style={{ padding: '0.75rem 1rem', background: 'rgba(139, 92, 246, 0.06)', border: '1px solid rgba(139, 92, 246, 0.15)', borderRadius: '14px', fontSize: '0.825rem', color: '#e9d5ff', lineHeight: '1.4' }}>
+                <div style={{ padding: '0.75rem 1rem', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', borderRadius: '12px', fontSize: '0.825rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
                   <strong style={{ color: 'var(--accent)', display: 'block', marginBottom: '0.25rem' }}>💡 Recommended Option:</strong>
                   Paste all your checking, savings, stocks, and dmat investment credentials here in bulk. The automated local Playwright agent will securely read this registry and sequentially loop through all login credentials to fetch your statements automatically!
                 </div>
@@ -3032,15 +3032,14 @@ export default function Dashboard() {
           <div 
             onClick={() => setAiDrawerOpen(true)}
             style={{ 
-              background: 'rgba(139, 92, 246, 0.95)', 
-              backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(255, 255, 255, 0.15)', 
+              background: 'var(--bg-secondary)', 
+              border: '1px solid var(--border-color)', 
               padding: '0.45rem 0.85rem', 
-              borderRadius: '16px', 
-              boxShadow: '0 8px 24px rgba(139, 92, 246, 0.35)',
+              borderRadius: '12px', 
+              boxShadow: 'var(--shadow-main)',
               fontSize: '0.75rem', 
               fontWeight: 700, 
-              color: 'white',
+              color: 'var(--text-primary)',
               cursor: 'pointer',
               whiteSpace: 'nowrap',
               position: 'relative'
@@ -3055,9 +3054,9 @@ export default function Dashboard() {
               right: '22px',
               width: '12px',
               height: '12px',
-              background: 'rgba(139, 92, 246, 0.95)',
-              borderRight: '1px solid rgba(255, 255, 255, 0.15)',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.15)',
+              background: 'var(--bg-secondary)',
+              borderRight: '1px solid var(--border-color)',
+              borderBottom: '1px solid var(--border-color)',
               transform: 'rotate(45deg)'
             }} />
           </div>
