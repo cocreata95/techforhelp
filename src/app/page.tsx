@@ -1438,7 +1438,7 @@ export default function Dashboard() {
               <span style={{ fontSize: '1.1rem' }}>{transactions.length > 0 ? '✅' : '⏳'}</span>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>3. Automate Data Tracking</span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Auto-extract transactions and investments from your CAS and bank statement emails securely.</span>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>We auto-extract transactions and investments from your CAS and bank statement emails securely.</span>
               </div>
             </div>
 
