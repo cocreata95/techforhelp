@@ -3026,7 +3026,7 @@ export default function Dashboard() {
             display: 'flex', 
             flexDirection: 'column', 
             alignItems: 'flex-end',
-            animation: 'floatBounce 3s ease-in-out infinite'
+            animation: 'floatSlow 4s cubic-bezier(0.4, 0, 0.2, 1) infinite'
           }}
         >
           <div 
