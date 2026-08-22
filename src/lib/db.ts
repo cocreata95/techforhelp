@@ -9,6 +9,7 @@ export interface Transaction {
   amount: number;
   type: 'income' | 'expense';
   accountId?: string; // Linked bank or card account
+  paymentMode?: 'digital' | 'cash'; // Track digital vs cash transactions
 }
 
 export interface FinancialGoal {
@@ -24,7 +25,7 @@ export interface Account {
   id: string;
   name: string;
   institution: string;
-  type: 'checking' | 'savings' | 'credit_card' | 'stock' | 'dmat';
+  type: 'checking' | 'savings' | 'credit_card' | 'stock' | 'dmat' | 'gold' | 'fd' | 'epf_ppf';
   currentBalance: number; // Stored balance baseline
   username?: string; // Optional local scraper username
   password?: string; // Optional local scraper password
@@ -39,46 +40,75 @@ export interface Settings {
   onboarded?: boolean; // Track onboarding completion
 }
 
+export interface RecurringCommitment {
+  id: string;
+  name: string;
+  amount: number;
+  dayOfMonth: number;
+  type: 'sip' | 'emi' | 'rent' | 'insurance' | 'subscription';
+  accountId?: string;
+  isActive: boolean;
+}
+
 export interface DBData {
   transactions: Transaction[];
   goals: FinancialGoal[];
   settings: Settings;
   accounts: Account[];
+  recurring?: RecurringCommitment[];
 }
 
 const DB_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DB_DIR, 'db.json');
 
 const DEFAULT_SETTINGS: Settings = {
-  monthlyIncome: 4500,
-  fixedExpenses: 2200,
+  monthlyIncome: 120000,
+  fixedExpenses: 42000,
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'llama3',
-  currency: '$',
+  currency: '₹',
   onboarded: true, // Default true for mock, onboarding wizard sets it false on first run if fresh
 };
 
 const DEFAULT_ACCOUNTS: Account[] = [
-  { id: 'acc-1', name: 'Primary Checking', institution: 'Chase', type: 'checking', currentBalance: 4000 },
-  { id: 'acc-2', name: 'Sapphire Visa Card', institution: 'Chase', type: 'credit_card', currentBalance: -1448 },
+  { id: 'acc-1', name: 'SBI UPI Savings Account', institution: 'SBI', type: 'savings', currentBalance: 35000 },
+  { id: 'acc-2', name: 'HDFC Regalia Credit Card', institution: 'HDFC', type: 'credit_card', currentBalance: -12400 },
+  { id: 'acc-3', name: 'Zerodha Demat Portfolio', institution: 'Zerodha', type: 'stock', currentBalance: 180000 },
+  { id: 'acc-4', name: 'HDFC Mutual Fund SIP', institution: 'HDFC Mutual Fund', type: 'dmat', currentBalance: 75000 },
+  { id: 'acc-5', name: 'SBI Fixed Deposit (FD)', institution: 'SBI', type: 'fd', currentBalance: 50000 },
+  { id: 'acc-6', name: 'EPF & PPF Balance', institution: 'EPF India', type: 'epf_ppf', currentBalance: 120000 },
+  { id: 'acc-7', name: 'Physical Cash Wallet', institution: 'Cash Register', type: 'checking', currentBalance: 8000 }
 ];
 
 const DEFAULT_DB: DBData = {
   transactions: [
-    { id: '1', date: '2026-08-01', title: 'Salary Payout', category: 'Salary', amount: 4500, type: 'income', accountId: 'acc-1' },
-    { id: '2', date: '2026-08-02', title: 'Monthly Apartment Rent', category: 'Rent', amount: 1500, type: 'expense', accountId: 'acc-1' },
-    { id: '3', date: '2026-08-03', title: 'Whole Foods Market', category: 'Groceries', amount: 180, type: 'expense', accountId: 'acc-2' },
-    { id: '4', date: '2026-08-05', title: 'Starbucks Coffee', category: 'Dining Out', amount: 18, type: 'expense', accountId: 'acc-2' },
-    { id: '5', date: '2026-08-07', title: 'Electric Bill', category: 'Utilities', amount: 120, type: 'expense', accountId: 'acc-2' },
-    { id: '6', date: '2026-08-10', title: 'Sushi Dinner', category: 'Dining Out', amount: 95, type: 'expense', accountId: 'acc-2' },
-    { id: '7', date: '2026-08-12', title: 'Uber Ride', category: 'Transport', amount: 35, type: 'expense', accountId: 'acc-2' },
+    { id: '1', title: 'Monthly Salary Credit', category: 'Salary', amount: 120000, type: 'income', date: '2026-08-01', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '2', title: 'MSEB Electricity UPI', category: 'Utilities', amount: 3200, type: 'expense', date: '2026-08-02', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '3', title: 'Apartment Rent Transfer', category: 'Rent', amount: 25000, type: 'expense', date: '2026-08-03', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '4', title: 'HDFC MF SIP Auto-Debit', category: 'Investments', amount: 15000, type: 'expense', date: '2026-08-05', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '5', title: 'Swiggy Gourmet Dinner', category: 'Dining Out', amount: 850, type: 'expense', date: '2026-08-07', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '6', title: 'Local Sabzi Mandi Cash', category: 'Groceries', amount: 650, type: 'expense', date: '2026-08-10', accountId: 'acc-7', paymentMode: 'cash' },
+    { id: '7', title: 'Zomato Lunch Combo', category: 'Dining Out', amount: 420, type: 'expense', date: '2026-08-12', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '8', title: 'Auto Rickshaw Ride Cash', category: 'Transport', amount: 120, type: 'expense', date: '2026-08-14', accountId: 'acc-7', paymentMode: 'cash' },
+    { id: '9', title: 'Apollo Pharmacy Medicines', category: 'Medical', amount: 1850, type: 'expense', date: '2026-08-10', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '10', title: 'Doctor Consultation Fee', category: 'Medical', amount: 1200, type: 'expense', date: '2026-08-12', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '11', title: 'Full Health Checkup Lab', category: 'Medical', amount: 4500, type: 'expense', date: '2026-07-15', accountId: 'acc-1', paymentMode: 'digital' },
+    { id: '12', title: 'Himalaya Wellness OTC', category: 'Medical', amount: 850, type: 'expense', date: '2026-07-22', accountId: 'acc-7', paymentMode: 'cash' }
   ],
   goals: [
-    { id: '1', name: 'Emergency Fund', targetAmount: 10000, currentAmount: 2500, targetDate: '2026-12-31', priority: 1 },
-    { id: '2', name: 'Going Out Trip', targetAmount: 1500, currentAmount: 300, targetDate: '2026-11-30', priority: 2 },
+    { id: '1', name: 'Emergency Liquid Buffer', targetAmount: 200000, currentAmount: 35000, targetDate: '2026-12-31', priority: 1 },
+    { id: '2', name: 'SIP Wealth Target', targetAmount: 500000, currentAmount: 75000, targetDate: '2027-06-30', priority: 2 },
+    { id: '3', name: 'Sovereign Gold Bonds', targetAmount: 50000, currentAmount: 10000, targetDate: '2026-11-30', priority: 3 }
   ],
   settings: DEFAULT_SETTINGS,
   accounts: DEFAULT_ACCOUNTS,
+  recurring: [
+    { id: 'rec-1', name: 'HDFC MF SIP Auto-Debit', amount: 15000, dayOfMonth: 5, type: 'sip', isActive: true, accountId: 'acc-1' },
+    { id: 'rec-2', name: 'SBI Home Loan EMI', amount: 20000, dayOfMonth: 10, type: 'emi', isActive: true, accountId: 'acc-1' },
+    { id: 'rec-3', name: 'Apartment Rent Transfer', amount: 25000, dayOfMonth: 3, type: 'rent', isActive: true, accountId: 'acc-1' },
+    { id: 'rec-4', name: 'Vehicle Loan EMI', amount: 18000, dayOfMonth: 15, type: 'emi', isActive: true, accountId: 'acc-1' },
+    { id: 'rec-5', name: 'Tata Play Subscription', amount: 1200, dayOfMonth: 12, type: 'subscription', isActive: true, accountId: 'acc-1' }
+  ]
 };
 
 // Initialize DB and write defaults if file doesn't exist
@@ -88,13 +118,9 @@ export function initDB(): DBData {
   }
 
   if (!fs.existsSync(DB_FILE)) {
-    // Fresh DB starts with onboarded: false
     const freshDb = {
       ...DEFAULT_DB,
-      settings: { ...DEFAULT_SETTINGS, onboarded: false },
-      transactions: [],
-      goals: [],
-      accounts: [],
+      settings: { ...DEFAULT_SETTINGS, onboarded: true },
     };
     fs.writeFileSync(DB_FILE, JSON.stringify(freshDb, null, 2), 'utf-8');
     return freshDb;
@@ -308,4 +334,42 @@ export function saveSettings(settings: Settings): Settings {
   db.settings = settings;
   saveDB(db);
   return settings;
+}
+
+// Recurring Commitments Helpers
+export function getRecurring(): RecurringCommitment[] {
+  const db = initDB();
+  return db.recurring || [];
+}
+
+export function saveRecurring(item: Omit<RecurringCommitment, 'id'> & { id?: string }): RecurringCommitment {
+  const db = initDB();
+  if (!db.recurring) db.recurring = [];
+  
+  const newItem: RecurringCommitment = {
+    ...item,
+    id: item.id || Math.random().toString(36).substring(2, 9),
+  };
+  
+  const idx = db.recurring.findIndex(r => r.id === newItem.id);
+  if (idx > -1) {
+    db.recurring[idx] = newItem;
+  } else {
+    db.recurring.push(newItem);
+  }
+  
+  saveDB(db);
+  return newItem;
+}
+
+export function deleteRecurring(id: string): boolean {
+  const db = initDB();
+  if (!db.recurring) return false;
+  const initialLen = db.recurring.length;
+  db.recurring = db.recurring.filter(r => r.id !== id);
+  if (db.recurring.length !== initialLen) {
+    saveDB(db);
+    return true;
+  }
+  return false;
 }

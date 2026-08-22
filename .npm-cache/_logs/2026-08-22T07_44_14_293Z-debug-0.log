@@ -7,8 +7,8 @@
 6 silly config load:file:/usr/local/etc/npmrc
 7 verbose title npm run build
 8 verbose argv "run" "build"
-9 verbose logfile logs-max:10 dir:/Users/saptarshidas/techforhelp/.npm-cache/_logs/2026-08-19T08_25_41_909Z-
-10 verbose logfile /Users/saptarshidas/techforhelp/.npm-cache/_logs/2026-08-19T08_25_41_909Z-debug-0.log
+9 verbose logfile logs-max:10 dir:/Users/saptarshidas/techforhelp/.npm-cache/_logs/2026-08-22T07_44_14_293Z-
+10 verbose logfile /Users/saptarshidas/techforhelp/.npm-cache/_logs/2026-08-22T07_44_14_293Z-debug-0.log
 11 silly logfile start cleaning logs, removing 1 files
 12 silly logfile done cleaning log files
 13 verbose cwd /Users/saptarshidas/techforhelp

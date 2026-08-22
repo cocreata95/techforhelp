@@ -39,6 +39,28 @@ function getLocalHeuristicsAnalysis(message: string, symbol: string): string {
       categories[tx.category] = (categories[tx.category] || 0) + tx.amount;
     }
   });
+
+  // Medical Analytics calculations
+  const medicalTransactions = transactions.filter(t => t.category === 'Medical');
+  const currentMonthStr = new Date().toISOString().substring(0, 7);
+  
+  const currentMonthMedical = medicalTransactions
+    .filter(t => t.date.substring(0, 7) === currentMonthStr && t.type === 'expense')
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const historicalMedical = medicalTransactions
+    .filter(t => t.date.substring(0, 7) !== currentMonthStr && t.type === 'expense')
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const uniqueMonthsWithMedical = new Set(
+    medicalTransactions
+      .filter(t => t.date.substring(0, 7) !== currentMonthStr && t.type === 'expense')
+      .map(t => t.date.substring(0, 7))
+  );
+  
+  const totalMedicalMonths = Math.max(1, uniqueMonthsWithMedical.size);
+  const avgMonthlyMedical = historicalMedical / totalMedicalMonths;
+  const medicalLeewayBuffer = Math.max(15000, avgMonthlyMedical * 3);
   
   const burnRate = Math.max(500, Math.max(recentExpense, settings.fixedExpenses));
   const runwayMonths = burnRate > 0 ? Math.max(0, balance / burnRate) : 999;
@@ -133,16 +155,35 @@ ${isSufficient
 }
 `;
   }
+
+  if (msgLower.includes('medical') || msgLower.includes('health') || msgLower.includes('leeway') || msgLower.includes('hospital') || msgLower.includes('medicine')) {
+    const isSafe = balance >= medicalLeewayBuffer;
+    return `### 🏥 Medical Spends & Leeway Analysis
+Here is a private breakdown of your healthcare spending and required safety margins:
+
+* **Current Month Medical Spend**: ${formatVal(currentMonthMedical, symbol)}
+* **Historical Medical Spend**: ${formatVal(historicalMedical, symbol)}
+* **Recommended Medical Leeway Buffer**: **${formatVal(medicalLeewayBuffer, symbol)}** (calculated as 3x your historical monthly average, or a flat ₹15,000 baseline)
+* **Your Liquid Savings**: ${formatVal(balance, symbol)}
+
+**Actionable Evaluation:**
+${isSafe 
+  ? `✅ **SAFE:** Your liquid savings of **${formatVal(balance, symbol)}** are sufficient to cover the recommended medical leeway buffer of **${formatVal(medicalLeewayBuffer, symbol)}** in case of health emergencies.`
+  : `⚠️ **RISK:** Your liquid savings are below the recommended medical buffer of **${formatVal(medicalLeewayBuffer, symbol)}**. It is highly advised to earmark some cash specifically for medical leeway to prevent liquidation of assets or high-interest credit card debt.`
+}
+`;
+  }
   
   // Default general analysis response
-  return `### 👋 Hello! I am your Local Financial Advisor
-*(Ollama is offline; running local offline analytics model)*
+  return `### 👋 Yo! I'm your private finance bro
+*(Ollama is offline; running built-in local logic)*
 
 Here is a summary of your local financial data:
 
 * **Net Worth**: ${formatVal(balance, symbol)}
 * **Runway**: **${runwayMonths.toFixed(1)} months** (Monthly burn: ${formatVal(burnRate, symbol)})
 * **Savings Rate**: ${savingsRate >= 0 ? 'Saving' : 'Losing'} ${formatVal(savingsRate, symbol)}/month
+* **Medical Leeway**: Buffer of ${formatVal(medicalLeewayBuffer, symbol)} (Current month spent: ${formatVal(currentMonthMedical, symbol)})
 
 #### 📌 Top Spending Areas (Last 30 Days):
 ${topCatsString}
@@ -198,24 +239,24 @@ export async function POST(request: Request) {
       const timeoutId = setTimeout(() => ollamaController.abort(), 3500); // 3.5s connection timeout
       
       const contextPrompt = `
-You are a private, offline AI Personal Finance Assistant named Afloat. 
+You are a private, offline AI Personal Finance Assistant named Afloat, specialized in Indian personal finance advisory. 
 The user is running this setup locally and safely. Here is their current financial context:
-- Currency Symbol: ${settings.currency}
-- Net Worth (Asset Balances - Credit Card Debts): ${settings.currency}${netWorth.toFixed(2)}
+- Currency Symbol: ${settings.currency} (INR - Indian Rupees)
+- Net Worth (Assets - Liabilities): ${settings.currency}${netWorth.toFixed(2)}
 - Baseline Monthly Income: ${settings.currency}${settings.monthlyIncome.toFixed(2)}
 - Fixed Monthly Expenses (Rent, bills etc): ${settings.currency}${settings.fixedExpenses.toFixed(2)}
 - Actual Monthly Expenses (Last 30 days): ${settings.currency}${recentExpense.toFixed(2)}
 - Current Burn Rate: ${settings.currency}${burnRate.toFixed(2)}
 - Liquid Savings Runway: ${runwayMonths.toFixed(1)} months
 - Monthly Savings Rate (Income - Burn Rate): ${settings.currency}${savingsRate.toFixed(2)}/month
-- Registered Bank Accounts & Credit Cards:
+- Registered Bank Accounts & Portfolios (UPI, Demat, FD, Gold, EPF/PPF, Credit Cards):
 ${accountsSummary}
-- Active Financial Goals:
+- Active Financial Goals (SIP, Gold, Emergency Funds):
 ${goals.map(g => `  * "${g.name}": Target ${settings.currency}${g.targetAmount.toFixed(2)}, saved ${settings.currency}${g.currentAmount.toFixed(2)}, target date: ${g.targetDate}, priority: ${g.priority}`).join('\n')}
-- Recent Transactions (up to 15):
-${transactions.slice(0, 15).map(t => `  * ${t.date} | ${t.title} | ${t.category} | ${settings.currency}${t.amount.toFixed(2)} | ${t.type}`).join('\n')}
+- Recent Transactions (UPI/Cash, Swiggy, Zomato, Rent, SIP):
+${transactions.slice(0, 15).map(t => `  * ${t.date} | ${t.title} | ${t.category} | ${settings.currency}${t.amount.toFixed(2)} | ${t.type} | Mode: ${t.paymentMode || 'digital'}`).join('\n')}
 
-Analyze their financial situation and answer their query: "${message}". Keep answers concise, highly strategic, realistic, encouraging, and formatted in markdown. Focus on risk of bankruptcy (low runway) and timeline feasibility of goals. Never hallucinate access to their accounts; everything is input locally.
+Analyze their financial situation and answer their query: "${message}". Keep answers concise, highly strategic, realistic, encouraging, and formatted in markdown. Offer functional advice tailored to the Indian economy (e.g. tax savings under 80C like EPF/PPF, recurring SIP mutual funds, Fixed Deposits, Gold savings, and UPI burn rate discipline). Focus on bankruptcy/runway risks and timeline feasibility of goals. Never hallucinate access to their accounts; everything is input locally.
 `;
       
       const ollamaResponse = await fetch(`${settings.ollamaUrl}/api/chat`, {

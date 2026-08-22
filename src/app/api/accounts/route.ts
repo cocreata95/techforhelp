@@ -29,12 +29,15 @@ function parseAccountsCSV(csvText: string): Omit<Account, 'id'>[] {
     
     const [name, institution, rawType, rawBalance, username, password] = parts;
     
-    let type: 'checking' | 'savings' | 'credit_card' | 'stock' | 'dmat' = 'checking';
+    let type: 'checking' | 'savings' | 'credit_card' | 'stock' | 'dmat' | 'gold' | 'fd' | 'epf_ppf' = 'checking';
     const typeLower = rawType.toLowerCase();
     if (typeLower.includes('savings')) type = 'savings';
     else if (typeLower.includes('credit') || typeLower.includes('card') || typeLower.includes('liability')) type = 'credit_card';
     else if (typeLower.includes('stock')) type = 'stock';
-    else if (typeLower.includes('dmat') || typeLower.includes('investment')) type = 'dmat';
+    else if (typeLower.includes('dmat') || typeLower.includes('investment') || typeLower.includes('mutual')) type = 'dmat';
+    else if (typeLower.includes('gold')) type = 'gold';
+    else if (typeLower.includes('fd') || typeLower.includes('deposit')) type = 'fd';
+    else if (typeLower.includes('epf') || typeLower.includes('ppf')) type = 'epf_ppf';
     
     const balance = parseFloat(rawBalance.replace(/[^0-9.-]/g, '')) || 0;
     
@@ -78,7 +81,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Missing required account fields' }, { status: 400 });
     }
     
-    if (type !== 'checking' && type !== 'savings' && type !== 'credit_card' && type !== 'stock' && type !== 'dmat') {
+    if (type !== 'checking' && type !== 'savings' && type !== 'credit_card' && type !== 'stock' && type !== 'dmat' && type !== 'gold' && type !== 'fd' && type !== 'epf_ppf') {
       return NextResponse.json({ success: false, error: 'Invalid account type' }, { status: 400 });
     }
     
