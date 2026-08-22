@@ -1437,8 +1437,8 @@ export default function Dashboard() {
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'rgba(255,255,255,0.02)', padding: '0.75rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
               <span style={{ fontSize: '1.1rem' }}>{transactions.length > 0 ? '✅' : '⏳'}</span>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>3. Sync Transactions</span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Copy CSV statement rows or add manual cash and UPI logs.</span>
+                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>3. Automate Data Tracking</span>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Auto-extract transactions and investments from your CAS and bank statement emails securely.</span>
               </div>
             </div>
 
